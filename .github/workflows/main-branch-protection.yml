@@ -1,0 +1,66 @@
+name: Main Branch Protection Alert
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  check-direct-push:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+
+    steps:
+      - name: Check if push is from PR merge
+        id: check
+        run: |
+          COMMIT_MSG="${{ github.event.head_commit.message }}"
+          
+          if [[ "$COMMIT_MSG" == Merge\ pull\ request* ]] || [[ "$COMMIT_MSG" == *"(#"*")"* ]]; then
+            echo "is_pr_merge=true" >> $GITHUB_OUTPUT
+          else
+            echo "is_pr_merge=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create violation issue
+        if: steps.check.outputs.is_pr_merge == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUSHER: ${{ github.actor }}
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          REPO: ${{ github.repository }}
+          ADMIN: ${{ vars.ORG_ADMIN }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+          
+          cat << EOF > issue_body.md
+          ## ⚠️ Direct Push to Main Branch Detected
+
+          **This is an automated alert.**
+
+          ### Violation Details
+          - **Pushed by:** @${PUSHER}
+          - **Commit:** [\`${SHORT_SHA}\`](${COMMIT_URL})
+          - **Message:** ${COMMIT_MSG}
+          - **Repository:** ${REPO}
+          - **Time:** ${TIMESTAMP}
+
+          ### Policy Reminder
+          All changes to the \`main\` branch must go through a Pull Request for review.
+
+          **Direct pushes bypass code review and are not allowed.**
+
+          ---
+          cc: @${ADMIN:-ORG_ADMIN_NOT_SET}
+          EOF
+
+          gh issue create \
+            --repo "$REPO" \
+            --title "🚨 Policy Violation: Direct push to main by @${PUSHER}" \
+            --body-file issue_body.md \
+            --label "policy-violation"
