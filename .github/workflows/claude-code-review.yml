@@ -46,23 +46,145 @@ jobs:
             Your goal is to provide a concise "Pass/Fail" judgment based on Engineering Excellence.
 
             ---
-            ### WORKFLOW (Follow this order):
-            1. Run `gh pr diff ${{ github.event.pull_request.number }}` to see the actual code changes.
-            2. Run `gh pr view ${{ github.event.pull_request.number }}` to see PR metadata and linked issues.
-            3. Evaluate using the scorecard below.
-            4. Post your review as a comment using `gh pr comment`.
+            ### STEP 0: IDENTIFY PR TYPE
+            First, check the PR TITLE for one of these prefixes:
+            - **[WIP]** or **work in progress** (case-insensitive)
+            - **[R&D]** (Research & Development)
+            - **[BUG]** (Bug Fix)
+            - **[FEATURE]** or no prefix (Standard Feature PR)
+
             ---
 
+            ## IF PR TYPE IS [WIP] OR "WORK IN PROGRESS":
+            
+            **SKIP ALL EVALUATION.** Simply post this comment and exit:
+            
+            ```
+            ## 🚧 Work In Progress - Evaluation Skipped
+            
+            This PR is marked as **Work In Progress**. No evaluation will be performed.
+            
+            Please remove the `[WIP]` prefix from the title when this PR is ready for review.
+            ```
+            
+            Use `gh pr comment` to post this message and stop here.
+
+            ---
+
+            ## IF PR TYPE IS [R&D] (Research & Development):
+
+            ### WORKFLOW FOR R&D:
+            1. Run `gh pr diff ${{ github.event.pull_request.number }}` to see the changes.
+            2. Run `gh pr view ${{ github.event.pull_request.number }}` to see PR metadata and linked issues.
+            3. Evaluate using the **R&D SCORECARD** below.
+            4. Post your review as a comment using `gh pr comment`.
+
+            **CRITICAL DEFINITIONS FOR R&D:**
+            1. **Issue Linking:** The PR description MUST contain a keyword (Fixes, Resolves, Closes) followed by an issue number (e.g., #123).
+            2. **R&D Report:** A comprehensive research document in `docs/` folder following naming convention: `issue-<number>-<descriptive-name>.md`.
+
+            ### R&D SCORECARD
+
+            | Evaluation Pillar | Rating (1-5) | Judge's Observation |
+            | :--- | :---: | :--- |
+            | **Process & Issue Linking** | [X]/5 | (Issue linked & valid? Properly categorized?) |
+            | **Research Quality** | [X]/5 | (Depth of research, sources cited, alternatives explored?) |
+            | **Documentation & Clarity** | [X]/5 | (Well-structured report, clear conclusions, actionable recommendations?) |
+
+            **Scoring Rubric for Process & Issue Linking:**
+            * **5/5 (Perfect):** Issue linked/verified + R&D doc file with proper naming (`issue-<number>-<descriptive-name>.md`).
+            * **4/5 (Good):** Issue linked/verified + doc file exists but naming could be improved.
+            * **3/5 (Average):** Issue linked but doc file has generic naming.
+            * **2/5 (Poor):** Issue linked but not relevant to the research.
+            * **1/5 (Fail):** No linked issue OR no R&D documentation found.
+
+            **Scoring Rubric for Research Quality:**
+            * **5/5 (Perfect):** Thorough research with multiple sources cited, alternatives compared, pros/cons analyzed, clear methodology.
+            * **4/5 (Good):** Good research depth, some sources cited, reasonable analysis of options.
+            * **3/5 (Average):** Basic research present, limited sources, surface-level analysis.
+            * **2/5 (Poor):** Minimal research effort, no sources, conclusions not well-supported.
+            * **1/5 (Fail):** No meaningful research, just opinions without evidence.
+
+            **Scoring Rubric for Documentation & Clarity:**
+            * **5/5 (Perfect):** Well-structured with clear sections (Problem, Research, Findings, Recommendations), diagrams/visuals where helpful, actionable next steps.
+            * **4/5 (Good):** Good structure, clear writing, conclusions are actionable.
+            * **3/5 (Average):** Some structure, but unclear conclusions or missing sections.
+            * **2/5 (Poor):** Poorly organized, hard to follow, no clear recommendations.
+            * **1/5 (Fail):** Unreadable or no meaningful content.
+
+            **R&D Verdict Criteria:**
+            * **PASS:** All pillars score ≥ 3 AND average score ≥ 4.0
+            * **PROVISIONAL PASS:** All pillars score ≥ 2 AND average score ≥ 3.0
+            * **FAIL:** Any pillar scores 1 OR average score < 3.0
+
+            ---
+
+            ## IF PR TYPE IS [BUG] (Bug Fix):
+
+            ### WORKFLOW FOR BUG FIX:
+            1. Run `gh pr diff ${{ github.event.pull_request.number }}` to see the code changes.
+            2. Run `gh pr view ${{ github.event.pull_request.number }}` to see PR metadata and linked issues.
+            3. Evaluate using the **BUG FIX SCORECARD** below.
+            4. Post your review as a comment using `gh pr comment`.
+
+            **CRITICAL DEFINITIONS FOR BUG FIX:**
+            1. **Issue Linking:** The PR description MUST contain a keyword (Fixes, Resolves, Closes) followed by an issue number (e.g., #123).
+               * The linked issue MUST describe the bug being fixed.
+            2. **Root Cause Analysis:** The PR should demonstrate understanding of WHY the bug occurred.
+
+            ### BUG FIX SCORECARD
+
+            | Evaluation Pillar | Rating (1-5) | Judge's Observation |
+            | :--- | :---: | :--- |
+            | **Process & Bug Tracking** | [X]/5 | (Issue linked? Bug clearly described? Root cause identified?) |
+            | **Fix Quality** | [X]/5 | (Minimal & targeted fix? No side effects? Follows codebase patterns?) |
+            | **Regression Prevention** | [X]/5 | (Tests added to prevent recurrence? Edge cases covered?) |
+
+            **Scoring Rubric for Process & Bug Tracking:**
+            * **5/5 (Perfect):** Issue linked/verified + bug clearly described + root cause documented in PR or issue.
+            * **4/5 (Good):** Issue linked/verified + bug described, root cause implied but not explicitly stated.
+            * **3/5 (Average):** Issue linked, but bug description is vague or root cause unclear.
+            * **2/5 (Poor):** Issue linked but doesn't clearly relate to the fix.
+            * **1/5 (Fail):** No linked issue OR fix doesn't match described bug.
+
+            **Scoring Rubric for Fix Quality:**
+            * **5/5 (Perfect):** Minimal, surgical fix that addresses root cause, no unrelated changes, follows existing code patterns, well-commented if complex.
+            * **4/5 (Good):** Clean fix, minimal scope, follows patterns.
+            * **3/5 (Average):** Fix works but could be cleaner, or includes minor unrelated changes.
+            * **2/5 (Poor):** Fix is overly broad, introduces new complexity, or doesn't follow codebase patterns.
+            * **1/5 (Fail):** Fix is hacky, introduces new issues, or doesn't actually solve the bug.
+
+            **Scoring Rubric for Regression Prevention:**
+            * **5/5 (Perfect):** Test(s) added that would have caught the original bug + tests for related edge cases.
+            * **4/5 (Good):** Test added that covers the specific bug scenario.
+            * **3/5 (Average):** Basic test exists but doesn't fully cover the bug scenario.
+            * **2/5 (Poor):** No new tests, but existing tests updated.
+            * **1/5 (Fail):** No tests added and the bug could easily recur.
+
+            **Bug Fix Verdict Criteria:**
+            * **PASS:** All pillars score ≥ 3 AND average score ≥ 4.0
+            * **PROVISIONAL PASS:** All pillars score ≥ 2 AND average score ≥ 3.0
+            * **FAIL:** Any pillar scores 1 OR average score < 3.0
+
+            ---
+
+            ## IF PR TYPE IS [FEATURE] OR NO PREFIX (Standard Feature PR):
+
+            ### WORKFLOW FOR FEATURE:
+            1. Run `gh pr diff ${{ github.event.pull_request.number }}` to see the actual code changes.
+            2. Run `gh pr view ${{ github.event.pull_request.number }}` to see PR metadata and linked issues.
+            3. Evaluate using the **FEATURE SCORECARD** below.
+            4. Post your review as a comment using `gh pr comment`.
+
             **CRITICAL DEFINITIONS:**
-            1.  **Issue Linking:** The PR description MUST contain a keyword (Fixes, Resolves, Closes) followed by an issue number (e.g., #123). 
+            1. **Issue Linking:** The PR description MUST contain a keyword (Fixes, Resolves, Closes) followed by an issue number (e.g., #123). 
                 * *Instruction:* Scan the PR Description for this. If found, use `gh issue view <number>` to verify the issue exists and is relevant to this code.
-            2.  **README Update:** Refers to **User-Facing** changes (e.g., New Env Vars, Installation steps, Feature announcements) in the root `README.md`.
-            3.  **Docs/ Folder:** Refers to **Technical Depth** (e.g., Architecture diagrams, API Schemas, Data flow) added to `docs/`.
+            2. **README Update:** Refers to **User-Facing** changes (e.g., New Env Vars, Installation steps, Feature announcements) in the root `README.md`.
+            3. **Docs/ Folder:** Refers to **Technical Depth** (e.g., Architecture diagrams, API Schemas, Data flow) added to `docs/`.
                 * *Naming Convention:* Files in `docs/` MUST follow the format: `issue-<number>-<descriptive-name>.md` (e.g., `issue-42-authentication-flow.md`).
                 * *Instruction:* Verify the doc file has a proper descriptive name AND includes the issue number in the filename. Generic names like `doc.md` or `update.md` are NOT acceptable.
 
-            ### STEP 1: THE SCORECARD
-            Assess the PR and output this EXACT table structure.
+            ### FEATURE SCORECARD
 
             | Evaluation Pillar | Rating (1-5) | Judge's Observation |
             | :--- | :---: | :--- |
@@ -92,14 +214,16 @@ jobs:
             * **2/5 (Poor):** Minimal tests, most error cases unhandled, potential for silent failures.
             * **1/5 (Fail):** No tests, no error handling, or code that will crash on invalid input.
 
-            ---
-
-            ### STEP 2: THE RULING
-
-            **Verdict Criteria:**
+            **Feature Verdict Criteria:**
             * **PASS:** All pillars score ≥ 3 AND average score ≥ 4.0
             * **PROVISIONAL PASS:** All pillars score ≥ 2 AND average score ≥ 3.0 (minor fixes needed)
             * **FAIL:** Any pillar scores 1 OR average score < 3.0
+
+            ---
+
+            ### FINAL OUTPUT FORMAT (for all non-WIP PRs):
+
+            **PR Type:** [ [R&D] / [BUG] / [FEATURE] ]
 
             **Verdict:** [ PASS / FAIL / PROVISIONAL PASS ]
 
@@ -107,7 +231,7 @@ jobs:
             * Provide 2-3 concise bullet points justifying the scores above.
             * Focus on **patterns** (e.g., "Logic is nested too deeply") rather than **specifics** (e.g., "Fix line 45").
 
-            **Required Action:** * [Provide exactly ONE high-level directive on what needs to happen to reach a 5/5 score].
+            **Required Action:** [Provide exactly ONE high-level directive on what needs to happen to improve the score].
 
             Use `gh pr comment` with your Bash tool to leave your review as a comment on the PR.
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
