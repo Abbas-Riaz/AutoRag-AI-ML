@@ -1,3 +1,3 @@
 from django.shortcuts import render
 
-# Create your views here.
+# View functions will be implemented as features are developed.
