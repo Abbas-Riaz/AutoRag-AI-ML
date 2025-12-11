@@ -8,14 +8,30 @@ from django.contrib.auth.models import User
 
 
 def signup_view(request):
+    """
+    Handle user registration.
 
+    GET: Display the registration form
+    POST: Process form submission, create new user account, and redirect to login
+
+    Args:
+        request: HttpRequest object
+
+    Returns:
+        HttpResponse: Rendered signup page or redirect to dashboard/login
+
+    Redirects:
+        - To dashboard if user is already authenticated
+        - To login page after successful registration
+    """
     if request.user.is_authenticated:
         return redirect("dashboard")
-    """Handle user registration"""
+
     if request.method == "POST":
         form = UserRegistrationForm(request.POST)
         if form.is_valid():
             form.save()
+            messages.success(request, "Account created successfully! Please login.")
             return redirect("login")
         else:
             messages.error(request, "Please correct the errors below.")
@@ -26,9 +42,25 @@ def signup_view(request):
 
 
 def login_view(request):
+    """
+    Handle user login.
+
+    GET: Display the login form
+    POST: Authenticate credentials, create session, and redirect to dashboard
+
+    Args:
+        request: HttpRequest object
+
+    Returns:
+        HttpResponse: Rendered login page or redirect to dashboard
+
+    Redirects:
+        - To dashboard if user is already authenticated
+        - To dashboard after successful login
+    """
     if request.user.is_authenticated:
         return redirect("dashboard")
-    """Handle user login"""
+
     if request.method == "POST":
         form = UserLoginForm(data=request.POST)
         if form.is_valid():
@@ -48,7 +80,17 @@ def login_view(request):
 
 
 def logout_view(request):
-    """Handle user logout"""
+    """
+    Handle user logout.
+
+    Destroys the user's session and redirects to login page.
+
+    Args:
+        request: HttpRequest object
+
+    Returns:
+        HttpResponse: Redirect to login page
+    """
     logout(request)
     messages.info(request, "You have been logged out successfully.")
     return redirect("login")
@@ -56,5 +98,16 @@ def logout_view(request):
 
 @login_required
 def dashboard_view(request):
-    """Protected dashboard - requires authentication"""
+    """
+    Protected user dashboard.
+
+    Displays user profile information and chatbot management interface.
+    Requires authentication - unauthenticated users are redirected to login.
+
+    Args:
+        request: HttpRequest object
+
+    Returns:
+        HttpResponse: Rendered dashboard page with user context
+    """
     return render(request, "users/dashboard.html", {"user": request.user})
