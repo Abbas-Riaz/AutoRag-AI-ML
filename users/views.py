@@ -1,21 +1,22 @@
 from django.shortcuts import render, redirect
+from django.http import HttpResponse
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .forms import UserRegistrationForm, UserLoginForm
+from django.contrib.auth.models import User
 
 
 def signup_view(request):
+
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     """Handle user registration"""
     if request.method == "POST":
         form = UserRegistrationForm(request.POST)
         if form.is_valid():
-            user = form.save()
-            login(request, user)  # Auto-login after signup
-            messages.success(
-                request, f"Welcome {user.username}! Your account has been created."
-            )
-            return redirect("dashboard")
+            form.save()
+            return redirect("login")
         else:
             messages.error(request, "Please correct the errors below.")
     else:
@@ -25,6 +26,8 @@ def signup_view(request):
 
 
 def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     """Handle user login"""
     if request.method == "POST":
         form = UserLoginForm(data=request.POST)
@@ -51,7 +54,7 @@ def logout_view(request):
     return redirect("login")
 
 
-@login_required(login_url="login")
+@login_required
 def dashboard_view(request):
     """Protected dashboard - requires authentication"""
     return render(request, "users/dashboard.html", {"user": request.user})
