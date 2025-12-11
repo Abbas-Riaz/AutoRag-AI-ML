@@ -73,3 +73,33 @@ python manage.py runserver
 4. Access the application:
 - Main site: http://127.0.0.1:8000
 - Admin panel: http://127.0.0.1:8000/admin
+
+
+## Authentication
+
+The application includes a complete user authentication system:
+
+### Features
+- User registration with email validation
+- Secure login/logout
+- Password strength validation
+- Protected dashboard (requires login)
+
+### URLs
+- `/signup/` - Create a new account
+- `/login/` - Login to your account
+- `/logout/` - Logout
+- `/dashboard/` - User dashboard (protected)
+
+### Testing Authentication
+1. Register a new account at `/signup/`
+2. Login with your credentials at `/login/`
+3. Access your dashboard at `/dashboard/`
+4. Logout using the navbar button
+
+### Running Tests
+```bash
+python manage.py test users
+```
+
+All authentication tests are located in `users/tests/test_issue_4_authentication.py`
