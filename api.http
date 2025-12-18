@@ -1,0 +1,52 @@
+### AUTO-RAG API TESTS
+### Location: E:\autorag\api.http
+
+@base_url = http://127.0.0.1:8000
+
+### === AUTHENTICATION ===
+POST {{base_url}}/register/
+Content-Type: application/json
+
+{
+    "username": "testuser",
+    "email": "test@example.com",
+    "password": "TestPass123",
+    "password2": "TestPass123"
+}
+
+###
+
+POST {{base_url}}/login/
+Content-Type: application/json
+
+{
+    "username": "testuser",
+    "password": "TestPass123"
+}
+
+### Save token from response
+@access_token =eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzY2MTQwMDQ2LCJpYXQiOjE3NjYwNTM2NDYsImp0aSI6IjAxODM4NjY2NDFkYTQ3NTY4NTI4MjQ2ZTVkZjdiNzU3IiwidXNlcl9pZCI6IjMxIn0.1bRKz28eviH57b_TZ4T5BdXPZpYa0cGo28-M8y6b1C4
+
+### === CHATBOT APIS ===
+POST {{base_url}}/chatbot/add-url/
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+
+{
+    "url": "https://example.com",
+    "title": "Example Documentation"
+}
+
+###
+POST http://127.0.0.1:8000/chatbot/upload/pdf/
+Authorization: Bearer {{access_token}}
+Content-Type: multipart/form-data; boundary=upload
+
+--upload
+Content-Disposition: form-data; name="file"; filename="test.pdf"
+
+< test_files/test.pdf
+--upload--
+###
+GET http://127.0.0.1:8000/dashboard/
+Authorization: Bearer {{access_token}}

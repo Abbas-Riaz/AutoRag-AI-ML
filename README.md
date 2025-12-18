@@ -1,4 +1,5 @@
-# AutoRAG – Self-Service Custom AI Chatbot 
+# AutoRAG – Self-Service Custom AI Chatbot
+
 AutoRAG is a self-service SaaS platform that enables businesses to create custom AI-powered chatbots using their own documents and websites.
 
 ## Tech Stack
@@ -25,7 +26,7 @@ createdb autorag_db
 ```
 
 2. Create `.env` file in project root and add:
-```
+```env
 SECRET_KEY=your-generated-secret-key
 DB_NAME=autorag_db
 DB_USER=postgres
@@ -40,18 +41,16 @@ python manage.py makemigrations
 python manage.py migrate
 ```
 
-## Environment Variables
-
-Copy `.env.example` to `.env` and configure the following variables:
-
-- `SECRET_KEY` - Django secret key (generate using `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`)
-- `DB_NAME` - PostgreSQL database name (default: autorag_db)
-- `DB_USER` - PostgreSQL username (default: postgres)
-- `DB_PASSWORD` - PostgreSQL password
-- `DB_HOST` - Database host (default: localhost)
-- `DB_PORT` - Database port (default: 5432)
-
 **Note:** Never commit `.env` file to Git. Use `.env.example` as a template.
+
+## Media Files
+
+Uploaded files (PDF/CSV) are stored in the `media/` folder. To avoid committing large files, add the following to `.gitignore`:
+```gitignore
+/media/
+
+.env
+```
 
 ## How to Run
 
@@ -70,36 +69,91 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-4. Access the application:
-- Main site: http://127.0.0.1:8000
-- Admin panel: http://127.0.0.1:8000/admin
+
+## Authentication (DRF APIs)
+
+All authentication is now token-based via Django REST Framework.
+
+### Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/register/` | POST | Register a new user |
+| `/api/login/` | POST | Login and get JWT tokens |
+| `/api/logout/` | POST | Logout (invalidate refresh token) |
+| `/api/token/refresh/` | POST | Refresh JWT access token |
 
 
-## Authentication
 
-The application includes a complete user authentication system:
-
-### Features
-- User registration with email validation
-- Secure login/logout
-- Password strength validation
-- Protected dashboard (requires login)
-
-### URLs
-- `/signup/` - Create a new account
-- `/login/` - Login to your account
-- `/logout/` - Logout
-- `/dashboard/` - User dashboard (protected)
-
-### Testing Authentication
-1. Register a new account at `/signup/`
-2. Login with your credentials at `/login/`
-3. Access your dashboard at `/dashboard/`
-4. Logout using the navbar button
-
-### Running Tests
-```bash
-python manage.py test users
+### Headers for authenticated requests:
+```http
+Authorization: Bearer <access_token>
 ```
 
-All authentication tests are located in `users/tests/test_issue_4_authentication.py`
+## Issue #5 – File Upload & URL Input System
+
+This module allows users to upload PDF/CSV files and add URLs for content scraping. Users can manage their knowledge base through the dashboard.
+
+### API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/upload/pdf/` | POST | Upload PDF file (max 10MB) |
+| `/api/upload/csv/` | POST | Upload CSV file (max 5MB) |
+| `/api/add-url/` | POST | Add URL for content scraping |
+| `/api/uploads/` | GET | List all user uploads (documents & URLs) |
+| `/api/uploads/<id>/` | GET | Get details of a specific document |
+| `/api/delete/document/<id>/` | DELETE | Delete a document |
+| `/api/delete/url/<id>/` | DELETE | Delete a URL |
+
+### File Validation
+
+- **PDF:** Max 10MB, `.pdf` extension, MIME `application/pdf`
+- **CSV:** Max 5MB, `.csv` extension, MIME `text/csv` or `text/plain`
+- **Filename Sanitization:** Removes special characters, adds UUID, limits length
+
+### URL Validation
+
+- Must start with `http://` or `https://`
+- Blocks localhost/private IPs (SSRF protection)
+- HTTP HEAD request to check accessibility
+- Timeout 5 seconds
+
+### Security
+
+- JWT authentication required for all endpoints
+- Users can only access their own documents/URLs
+- MIME type verification for files
+- User-specific storage isolation
+- SSRF protection for URLs
+
+### Dashboard Features
+
+- Upload PDFs/CSVs
+- Add URLs for scraping
+- List all uploaded documents and URLs
+- Real-time stats: total documents, total URLs
+- Delete items with confirmation
+- Responsive UI (mobile & desktop)
+
+## Running Tests
+
+All tests are written using Django's `TestCase` and DRF `APIClient`.
+```bash
+python manage.py test
+```
+
+### Key Test Cases Include:
+
+- User registration, login, logout
+- JWT token refresh
+- File upload validations (PDF/CSV)
+- URL validation and SSRF protection
+- List uploads endpoint
+- Delete document/URL functionality
+- Serializer validation and filename sanitization
+
+## Notes
+
+- Make sure `media/` folder exists in project root before uploading files.
+- For testing APIs, you can use `api.http` (VSCode REST Client) or Postman.

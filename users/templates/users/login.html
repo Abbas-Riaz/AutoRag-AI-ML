@@ -1,30 +1,32 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Login - AutoRAG{% endblock %}
 
 {% block content %}
-
 <div class="max-w-md mx-auto mt-10">
     <div class="bg-white rounded-lg shadow-lg p-8">
         <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">Login</h2>
         
-        <form method="POST" class="space-y-4">
+        <!-- Add ID to form -->
+        <form id="login-form" class="space-y-4">
             {% csrf_token %}
             
-            {% if form.errors %}
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-                    Invalid username or password.
-                </div>
-            {% endif %}
-
-            <div>
-                <label class="block text-gray-700 font-semibold mb-2">{{ form.username.label }}</label>
-                {{ form.username }}
+            <!-- Error container for JavaScript -->
+            <div id="error-container" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                Invalid username or password.
             </div>
 
             <div>
-                <label class="block text-gray-700 font-semibold mb-2">{{ form.password.label }}</label>
-                {{ form.password }}
+                <label class="block text-gray-700 font-semibold mb-2">Username</label>
+                <input type="text" name="username" id="username" required
+                       class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-semibold mb-2">Password</label>
+                <input type="password" name="password" id="password" required
+                       class="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
 
             <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded transition">
@@ -34,9 +36,14 @@
 
         <div class="text-center mt-6">
             <p class="text-gray-600">Don't have an account? 
-                <a href="{% url 'signup' %}" class="text-blue-600 hover:text-blue-700 font-semibold">Sign up here</a>
+                <a href="{% url 'signup-page' %}" class="text-blue-600 hover:text-blue-700 font-semibold">Sign up here</a>
             </p>
         </div>
     </div>
 </div>
+
+<!-- Load JavaScript -->
+{% block extra_js %}
+<script src="{% static 'js/login.js' %}"></script>
+{% endblock %}
 {% endblock %}
