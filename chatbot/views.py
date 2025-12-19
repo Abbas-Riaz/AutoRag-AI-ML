@@ -10,7 +10,13 @@ from .serializers import UploadedDocumentSerializer, ScrapedURLSerializer
 
 
 class UploadDocumentView(APIView):
-    """Handle file uploads"""
+    """
+    Handles secure document uploads (PDF / CSV).
+
+    - Validates file type, size, and MIME content
+    - Prevents malicious uploads
+    - Stores sanitized filenames
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -49,7 +55,13 @@ class UploadDocumentView(APIView):
 
 
 class AddURLView(APIView):
-    """Handle URL submission for scraping"""
+    """
+    Accepts and validates external URLs.
+
+    - Ensures valid URL format
+    - Blocks localhost / private IPs (SSRF protection)
+    - Verifies URL accessibility before saving
+    """
 
     permission_classes = [IsAuthenticated]
 

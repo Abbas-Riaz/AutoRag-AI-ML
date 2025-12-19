@@ -1,5 +1,6 @@
 # Ignore media files
 media/
+api.http
 
 
 
