@@ -1,22 +1,31 @@
+<!-- In base.html head section -->
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
+   
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AutoRAG{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+     {% load static %}
+
+<!-- In base.html before closing body tag -->
+    {% block extra_js %}
+    {% endblock %}
 </head>
 <body class="bg-gray-50">
     <nav class="bg-gray-900 text-white shadow-lg">
         <div class="container mx-auto px-4 py-4 flex justify-between items-center">
-            <a href="{% url 'dashboard' %}" class="text-2xl font-bold">AutoRAG</a>
+            <a href="{% url 'api-dashboard' %}" class="text-2xl font-bold">AutoRAG</a>
             <div class="flex items-center gap-4">
                 {% if user.is_authenticated %}
                     <span class="text-gray-300">Hello, {{ user.username }}</span>
-                    <a href="{% url 'logout' %}" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded transition">Logout</a>
+                    <a href="{% url 'api-logout' %}" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded transition">Logout</a>
                 {% else %}
-                    <a href="{% url 'login' %}" class="hover:text-gray-300 transition">Login</a>
-                    <a href="{% url 'signup' %}" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded transition">Sign Up</a>
+                    <a href="{% url 'login-page' %}" class="hover:text-gray-300 transition">Login</a>
+                    <a href="{% url 'signup-page' %}" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded transition">Sign Up</a>
                 {% endif %}
             </div>
         </div>

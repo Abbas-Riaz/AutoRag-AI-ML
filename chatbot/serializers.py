@@ -1,0 +1,76 @@
+from rest_framework import serializers
+from .models import UploadedDocument, ScrapedURL
+from .validators import validate_pdf_file, validate_csv_file, validate_url, sanitize_filename
+
+
+class UploadedDocumentSerializer(serializers.ModelSerializer):
+    """Serializer for uploaded documents (PDF, CSV)"""
+    
+    file = serializers.FileField(write_only=True)
+    file_url = serializers.SerializerMethodField(read_only=True)
+    
+    class Meta:
+        model = UploadedDocument
+        fields = ['id', 'file', 'file_name', 'file_type', 'file_size', 
+                  'uploaded_at', 'is_processed', 'file_url']
+        read_only_fields = ['id', 'file_name', 'file_size', 'uploaded_at', 
+                            'is_processed', 'file_url']
+    
+    def get_file_url(self, obj):
+        """Return full URL for the file"""
+        request = self.context.get('request')
+        if obj.file and request:
+            return request.build_absolute_uri(obj.file.url)
+        return None
+    
+    def validate_file(self, file):
+        """Validate file based on type"""
+        file_type = self.initial_data.get('file_type')
+        
+        if file_type == 'pdf':
+            return validate_pdf_file(file)
+        elif file_type == 'csv':
+            return validate_csv_file(file)
+        else:
+            raise serializers.ValidationError('Invalid file type. Must be pdf or csv.')
+    
+    def create(self, validated_data):
+        """Create document with sanitized filename"""
+        file = validated_data['file']
+        
+        # Sanitize filename
+        sanitized_name = sanitize_filename(file.name)
+        file.name = sanitized_name
+        
+        # Create document
+        document = UploadedDocument.objects.create(
+            user=self.context['request'].user,
+            file=file,
+            file_name=file.name,
+            file_type=validated_data['file_type'],
+            file_size=file.size
+        )
+        
+        return document
+
+
+class ScrapedURLSerializer(serializers.ModelSerializer):
+    """Serializer for scraped URLs"""
+    
+    class Meta:
+        model = ScrapedURL
+        fields = ['id', 'url', 'title', 'added_at', 'last_scraped', 
+                  'is_active', 'scrape_status']
+        read_only_fields = ['id', 'title', 'added_at', 'last_scraped', 'scrape_status']
+    
+    def validate_url(self, value):
+        """Validate URL format and accessibility"""
+        return validate_url(value)
+    
+    def create(self, validated_data):
+        """Create URL entry with user"""
+        url_entry = ScrapedURL.objects.create(
+            user=self.context['request'].user,
+            url=validated_data['url']
+        )
+        return url_entry

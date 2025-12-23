@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "chatbot",
     "users",
+    "rest_framework",  # Django REST Framework
+    "rest_framework_simplejwt",  # JWT authentication support
 ]
 
 MIDDLEWARE = [
@@ -129,9 +131,10 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
-
 STATIC_URL = "static/"
-
+STATICFILES_DIRS = [
+    BASE_DIR / "users" / "static",  # <— your case
+]
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -141,3 +144,44 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"  # Name of login URL
 LOGIN_REDIRECT_URL = "dashboard"  # Where to go after successful login
 LOGOUT_REDIRECT_URL = "login"  # Where to go after logout
+
+
+"""
+AutoRAG Authentication Configuration
+------------------------------------
+This configuration sets up Django REST Framework with JWT authentication
+for secure, stateless API authentication suitable for SaaS applications.
+"""
+
+
+# REST Framework Configuration
+REST_FRAMEWORK = {
+    # Authentication classes - JWT primary, Session optional for admin
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",  # Primary: JWT tokens
+        "rest_framework.authentication.SessionAuthentication",  # Optional: Django admin
+    ),
+    # Default permission policy - all endpoints require authentication
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+}
+
+# JWT Configuration (optional - customize as needed)
+from datetime import timedelta
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),  # Access token valid for 1 hour
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),  # Refresh token valid for 7 days
+    "ROTATE_REFRESH_TOKENS": True,  # Rotate refresh tokens on use
+    "BLACKLIST_AFTER_ROTATION": True,  # Blacklist old refresh tokens
+}
+# File Upload Settings
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# File Size Limits
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB
+
+# Max File Sizes per Type
+MAX_PDF_SIZE = 10 * 1024 * 1024  # 10MB
+MAX_CSV_SIZE = 5 * 1024 * 1024  # 5MB
