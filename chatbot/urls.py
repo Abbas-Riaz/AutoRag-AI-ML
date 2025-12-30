@@ -21,4 +21,20 @@ urlpatterns = [
         views.DeleteUploadView.as_view(),
         name="delete-upload",
     ),
+    # Processing endpoints
+    path(
+        "process/document/<int:document_id>/",
+        views.ProcessDocumentView.as_view(),
+        name="process-document",
+    ),
+    path(
+        "documents/<int:document_id>/chunks/",
+        views.DocumentChunksView.as_view(),
+        name="document-chunks",
+    ),
+    path(
+        "processing/status/",
+        views.ProcessingStatusView.as_view(),
+        name="processing-status",
+    ),
 ]
