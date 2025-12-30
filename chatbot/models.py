@@ -17,6 +17,7 @@ class UploadedDocument(models.Model):
     file_size = models.IntegerField()  # Size in bytes
     uploaded_at = models.DateTimeField(auto_now_add=True)
     is_processed = models.BooleanField(default=False)
+    processing_error = models.TextField(blank=True, null=True)
 
     class Meta:
         ordering = ["-uploaded_at"]
@@ -52,6 +53,8 @@ class ScrapedURL(models.Model):
     scrape_status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default="pending"
     )
+    # Add to ScrapedURL model
+    processing_error = models.TextField(blank=True, null=True)
 
     class Meta:
         ordering = ["-added_at"]
@@ -61,3 +64,47 @@ class ScrapedURL(models.Model):
 
     def __str__(self):
         return f"{self.url} - {self.user.username}"
+
+
+class DocumentChunk(models.Model):
+    """Stores individual text chunks from processed documents"""
+
+    # Source tracking
+    document = models.ForeignKey(
+        UploadedDocument,
+        on_delete=models.CASCADE,
+        related_name="chunks",
+        null=True,
+        blank=True,
+    )
+    url = models.ForeignKey(
+        ScrapedURL,
+        on_delete=models.CASCADE,
+        related_name="chunks",
+        null=True,
+        blank=True,
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chunks")
+
+    # Chunk content
+    chunk_text = models.TextField()
+    chunk_index = models.IntegerField()
+    token_count = models.IntegerField()
+
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # For future embedding (Task 05)
+    embedding_id = models.CharField(max_length=100, null=True, blank=True)
+
+    class Meta:
+        ordering = ["document", "url", "chunk_index"]
+        indexes = [
+            models.Index(fields=["document", "chunk_index"]),
+            models.Index(fields=["url", "chunk_index"]),
+            models.Index(fields=["user"]),
+        ]
+
+    def __str__(self):
+        source = self.document or self.url
+        return f"Chunk {self.chunk_index} of {source}"
