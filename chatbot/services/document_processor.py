@@ -68,7 +68,6 @@ class DocumentProcessor:
 
             # Step 3: Chunk with LangChain (industry standard)
             chunks = self.text_splitter.split_text(clean_text)
-            print(chunks)
 
             # Step 4: Store chunks
             self._save_chunks(chunks, document=document, url=None, user=document.user)

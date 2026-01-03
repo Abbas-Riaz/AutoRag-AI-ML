@@ -1,7 +1,7 @@
 # Ignore media files
 media/
 api.http
-
+docker-compose.yml
 
 
 # Byte-compiled / optimized / DLL files

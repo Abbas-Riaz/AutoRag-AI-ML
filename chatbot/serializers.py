@@ -9,6 +9,7 @@ from .validators import (
 
 from .models import DocumentChunk
 
+
 class UploadedDocumentSerializer(serializers.ModelSerializer):
     """Serializer for uploaded documents (PDF, CSV)"""
 
@@ -109,3 +110,38 @@ class DocumentChunkSerializer(serializers.ModelSerializer):
         model = DocumentChunk
         fields = ["id", "chunk_index", "chunk_text", "token_count", "created_at"]
         read_only_fields = ["id", "created_at"]
+
+
+class VectorSearchResultSerializer(serializers.Serializer):
+    """Serializer for vector search results"""
+
+    chunk_id = serializers.IntegerField()
+    chunk_text = serializers.CharField()
+    chunk_index = serializers.IntegerField()
+    similarity_score = serializers.FloatField()
+    source_type = serializers.CharField()
+    source_name = serializers.CharField()
+
+    def to_representation(self, instance):
+        """Custom representation for search results"""
+        chunk, score = instance  # Unpack tuple
+
+        # Determine source
+        if chunk.document:
+            source_type = "document"
+            source_name = chunk.document.file_name
+        elif chunk.url:
+            source_type = "url"
+            source_name = chunk.url.url
+        else:
+            source_type = "unknown"
+            source_name = "N/A"
+
+        return {
+            "chunk_id": chunk.id,
+            "chunk_text": chunk.chunk_text,
+            "chunk_index": chunk.chunk_index,
+            "similarity_score": round(score, 4),
+            "source_type": source_type,
+            "source_name": source_name,
+        }

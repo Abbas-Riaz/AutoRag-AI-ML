@@ -21,6 +21,16 @@ from decouple import config
 from pathlib import Path
 
 
+# OpenAI Configuration
+OPENROUTER_API_KEY = config("OPENROUTER_API_KEY")
+
+EMBEDDING_CONFIG = {
+    "MODEL": "text-embedding-ada-002",  # ✅ Works with OpenRouter
+    "API_BASE": "https://openrouter.ai/api/v1",  # ✅ Correct endpoint
+    "DIMENSIONS": 1536,  # ✅ Ada-002 dimensions
+    "BATCH_SIZE": 10,  # ✅ Good for rate limits
+    "API_KEY_ENV": "OPENROUTER_API_KEY",  # ✅ .env variable
+}
 SECRET_KEY = config("SECRET_KEY")
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.

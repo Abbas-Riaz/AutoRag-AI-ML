@@ -1,8 +1,9 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.contrib.postgres.fields import ArrayField
 
 
-class UploadedDocument(models.Model):
+class UploadedDocument(models.Model):  # create table uploaddocument name primarty key
     """Stores uploaded PDF and CSV files with metadata"""
 
     FILE_TYPE_CHOICES = [
@@ -96,6 +97,18 @@ class DocumentChunk(models.Model):
 
     # For future embedding (Task 05)
     embedding_id = models.CharField(max_length=100, null=True, blank=True)
+
+    # Vector embedding (pgvector)
+    embedding = ArrayField(
+        models.FloatField(),
+        size=1536,  # text-embedding-3-small dimensions
+        null=True,
+        blank=True,
+    )
+
+    # Embedding metadata
+    embedding_model = models.CharField(max_length=100, blank=True, null=True)
+    embedding_created_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["document", "url", "chunk_index"]
