@@ -255,3 +255,82 @@ Test coverage includes:
 - Text cleaning and normalization
 - Chunking with overlap
 - Signal-triggered automatic processing
+
+
+## Task 05: Embeddings & Vector Search
+
+### Features
+- Automatic embedding generation using OpenRouter
+- Vector storage in PostgreSQL with ArrayField
+- Semantic similarity search with cosine similarity
+- Batch processing (10 chunks per batch)
+- User-isolated search results
+
+### Configuration
+
+**Environment Variables:**
+```env
+OPENROUTER_API_KEY=your-api-key-here
+```
+
+**Settings:**
+```python
+EMBEDDING_CONFIG = {
+    "MODEL": "text-embedding-ada-002",
+    "API_BASE": "https://openrouter.ai/api/v1",
+    "DIMENSIONS": 1536,
+    "BATCH_SIZE": 10,
+}
+```
+
+### API Endpoints
+
+**Generate Embeddings:**
+```bash
+POST /api/embeddings/document/<document_id>/
+Authorization: Bearer <jwt_token>
+```
+
+**Semantic Search:**
+```bash
+POST /api/search/
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+    "query": "What is the return policy?",
+    "top_k": 5
+}
+```
+
+**Embedding Status:**
+```bash
+GET /api/embeddings/status/
+Authorization: Bearer <jwt_token>
+```
+
+### How It Works
+
+1. **Upload Document** → Document processed and chunked (Task 04)
+2. **Auto-Embed** → Embeddings generated automatically via Django signals
+3. **Store Vectors** → 1536-dimensional vectors stored in PostgreSQL
+4. **Search** → Use semantic search to find relevant chunks
+
+### Testing
+```bash
+# Run all embedding tests
+python manage.py test chatbot/test_issue_7_issue-7-embeddings-creation-and-storage
+
+# View embedded chunks
+python manage.py show_vectors
+
+# Check embedding status
+curl -H "Authorization: Bearer <token>" http://localhost:8000/api/embeddings/status/
+```
+
+### Dependencies
+- openai
+- PostgreSQL with ArrayField support
+- OpenRouter API key
+
+---

@@ -37,4 +37,17 @@ urlpatterns = [
         views.ProcessingStatusView.as_view(),
         name="processing-status",
     ),
+    # Embedding endpoints
+    path(
+        "embeddings/document/<int:document_id>/",
+        views.GenerateEmbeddingsView.as_view(),
+        name="generate-embeddings",
+    ),
+    path(
+        "embeddings/status/",
+        views.EmbeddingStatusView.as_view(),
+        name="embedding-status",
+    ),
+    # Search endpoint
+    path("search/", views.VectorSearchView.as_view(), name="vector-search"),
 ]

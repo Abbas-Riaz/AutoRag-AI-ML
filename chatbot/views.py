@@ -11,6 +11,12 @@ from .models import DocumentChunk
 from .serializers import DocumentChunkSerializer
 from .services.document_processor import DocumentProcessor
 
+"""embedding and storage of embedding related imports """
+from .services.embedding_service import EmbeddingService
+from .services.vector_search import VectorSearchService
+from .serializers import VectorSearchResultSerializer
+from django.conf import settings
+
 
 class UploadDocumentView(APIView):
     """
@@ -284,6 +290,132 @@ class ProcessingStatusView(APIView):
                         ).count(),
                     },
                     "total_chunks": total_chunks,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+"""embedding and storing embedding views list below"""
+
+
+class GenerateEmbeddingsView(APIView):
+    """Manually trigger embedding generation"""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, document_id):
+        """
+        Generate embeddings for specific document
+
+        POST /api/embeddings/document/<id>/
+        """
+        document = get_object_or_404(
+            UploadedDocument, id=document_id, user=request.user
+        )
+
+        if not document.chunks.exists():
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Document has no chunks. Process document first.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        embedding_service = EmbeddingService()
+        success = embedding_service.embed_document(document_id)
+
+        if success:
+            embedded_count = document.chunks.filter(embedding__isnull=False).count()
+            return Response(
+                {
+                    "status": "success",
+                    "message": "Embeddings generated successfully",
+                    "embedded_chunks": embedded_count,
+                    "total_chunks": document.chunks.count(),
+                },
+                status=status.HTTP_200_OK,
+            )
+        else:
+            return Response(
+                {"status": "error", "message": "Embedding generation failed"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class VectorSearchView(APIView):
+    """Perform semantic search on user's documents"""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Search for similar chunks
+
+        POST /api/search/
+        Body: {
+            "query": "What is the return policy?",
+            "top_k": 5,
+            "document_id": 123
+        }
+        """
+        query = request.data.get("query")
+        top_k = request.data.get("top_k", 5)
+        document_id = request.data.get("document_id")
+
+        if not query:
+            return Response(
+                {"status": "error", "message": "Query is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        search_service = VectorSearchService()
+        results = search_service.similarity_search(
+            query=query, user_id=request.user.id, top_k=top_k, document_id=document_id
+        )
+
+        serializer = VectorSearchResultSerializer(results, many=True)
+
+        return Response(
+            {
+                "status": "success",
+                "query": query,
+                "results_count": len(results),
+                "results": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class EmbeddingStatusView(APIView):
+    """Get embedding statistics"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """
+        Get embedding status for user's chunks
+
+        GET /api/embeddings/status/
+        """
+        user = request.user
+
+        total_chunks = DocumentChunk.objects.filter(user=user).count()
+        embedded_chunks = DocumentChunk.objects.filter(
+            user=user, embedding__isnull=False
+        ).count()
+        pending_chunks = total_chunks - embedded_chunks
+
+        return Response(
+            {
+                "status": "success",
+                "data": {
+                    "total_chunks": total_chunks,
+                    "embedded_chunks": embedded_chunks,
+                    "pending_chunks": pending_chunks,
+                    "embedding_model": settings.EMBEDDING_CONFIG["MODEL"],
+                    "dimensions": settings.EMBEDDING_CONFIG["DIMENSIONS"],
                 },
             },
             status=status.HTTP_200_OK,
