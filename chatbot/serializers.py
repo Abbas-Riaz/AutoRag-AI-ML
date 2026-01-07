@@ -1,13 +1,11 @@
 from rest_framework import serializers
-from .models import UploadedDocument, ScrapedURL
+from .models import UploadedDocument, ScrapedURL, DocumentChunk
 from .validators import (
     validate_pdf_file,
     validate_csv_file,
     validate_url,
     sanitize_filename,
 )
-
-from .models import DocumentChunk
 
 
 class UploadedDocumentSerializer(serializers.ModelSerializer):
@@ -145,3 +143,20 @@ class VectorSearchResultSerializer(serializers.Serializer):
             "source_type": source_type,
             "source_name": source_name,
         }
+
+
+class RAGQuerySerializer(serializers.Serializer):
+    """Serializer for RAG query requests"""
+
+    query = serializers.CharField(required=True, max_length=1000)
+    document_id = serializers.IntegerField(required=False, allow_null=True)
+    url_id = serializers.IntegerField(required=False, allow_null=True)
+
+
+class RAGResponseSerializer(serializers.Serializer):
+    """Serializer for RAG responses"""
+
+    answer = serializers.CharField()
+    sources = serializers.ListField()
+    chunks_used = serializers.IntegerField()
+    model = serializers.CharField(required=False)
