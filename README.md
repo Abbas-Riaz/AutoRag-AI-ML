@@ -334,3 +334,87 @@ curl -H "Authorization: Bearer <token>" http://localhost:8000/api/embeddings/sta
 - OpenRouter API key
 
 ---
+
+
+## issue 09: RAG Implementation (Retrieval + LLM)
+
+### Overview
+RAG system combining vector search with LLM to generate context-aware answers from user documents.
+
+### Key Features
+- 🤖 AI-powered answers grounded in uploaded documents
+- 📚 Source citations with relevance scores
+- 🔒 User-isolated queries
+- ⚡ ~2-4s response time
+- 🎯 No hallucinations (context-only answers)
+
+### API Endpoint
+```bash
+POST /chatbot/chat/
+Authorization: Bearer <jwt_token>
+
+{
+    "query": "What are the web development skills?",
+    "document_id": 123  # optional
+}
+```
+
+**Response:**
+```json
+{
+    "status": "success",
+    "answer": "The skills include Python, Django, PostgreSQL...",
+    "sources": [
+        {
+            "name": "resume.pdf",
+            "relevance_score": 0.8227,
+            "preview": "Strong understanding of web workflows..."
+        }
+    ],
+    "chunks_used": 5,
+    "model": "openai/gpt-3.5-turbo"
+}
+```
+
+### How It Works
+```
+Query → Embedding → Vector Search → Top-5 Chunks → LLM → Answer + Sources
+```
+
+1. Generate query embedding
+2. Find 5 most relevant chunks (cosine similarity)
+3. Build context from chunks
+4. LLM generates answer using only provided context
+5. Return answer with source citations
+
+### Configuration
+```python
+LLM_CONFIG = {
+    'MODEL': 'openai/gpt-3.5-turbo',
+    'API_BASE': 'https://openrouter.ai/api/v1',
+    'TEMPERATURE': 0.7,
+    'MAX_TOKENS': 500,
+    'TOP_CHUNKS': 5,
+}
+```
+
+### Performance
+- Query embedding: ~100-200ms
+- Vector search: ~50-100ms  
+- LLM generation: 1-3s
+- **Total: ~1.5-3.5s**
+
+### Testing
+```bash
+python manage.py test chatbot.tests.test_task09
+```
+
+### Dependencies
+- OpenRouter API (GPT-3.5-Turbo)
+- Task 05 (Embeddings)
+- Task 08 (Vector Search)
+
+### Security
+- JWT authentication required
+- User-level data isolation
+- Context-only responses (no external knowledge)

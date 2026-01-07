@@ -8,7 +8,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("users.urls")),
     path("chatbot/", include("chatbot.urls")),
-    
 ]
 
 # Serve static files during development

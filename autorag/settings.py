@@ -20,7 +20,14 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from decouple import config
 from pathlib import Path
 
-
+# LLM Configuration (using OpenRouter)
+LLM_CONFIG = {
+    "MODEL": "openai/gpt-3.5-turbo",  # OpenRouter model
+    "API_BASE": "https://openrouter.ai/api/v1",
+    "TEMPERATURE": 0.7,
+    "MAX_TOKENS": 200,
+    "TOP_CHUNKS": 5,  # Number of chunks to use as context
+}
 # OpenAI Configuration
 OPENROUTER_API_KEY = config("OPENROUTER_API_KEY")
 
@@ -28,8 +35,7 @@ EMBEDDING_CONFIG = {
     "MODEL": "text-embedding-ada-002",  # ✅ Works with OpenRouter
     "API_BASE": "https://openrouter.ai/api/v1",  # ✅ Correct endpoint
     "DIMENSIONS": 1536,  # ✅ Ada-002 dimensions
-    "BATCH_SIZE": 10,  # ✅ Good for rate limits
-    "API_KEY_ENV": "OPENROUTER_API_KEY",  # ✅ .env variable
+    "BATCH_SIZE": 10,  # ✅ Good for rate limitss
 }
 SECRET_KEY = config("SECRET_KEY")
 

@@ -18,6 +18,14 @@ from .serializers import VectorSearchResultSerializer
 from django.conf import settings
 
 
+"""views for chatbot"""
+from .services.rag_service import RAGService
+from .serializers import (
+    RAGQuerySerializer,
+    RAGResponseSerializer,
+)
+
+
 class UploadDocumentView(APIView):
     """
     Handles secure document uploads (PDF / CSV).
@@ -419,4 +427,61 @@ class EmbeddingStatusView(APIView):
                 },
             },
             status=status.HTTP_200_OK,
+        )
+
+
+"""views for chatbot queries and responses issue 09 """
+
+
+class RAGChatView(APIView):
+    """
+    RAG-powered chatbot endpoint
+    Combines retrieval + LLM to answer questions
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Generate answer using RAG
+
+        POST /api/chat/
+        Body: {
+            "query": "What is the return policy?",
+            "document_id": 123,  // optional
+            "conversation_id": 45,  // optional
+            "save_conversation": true
+        }
+        """
+        # Validate input
+        serializer = RAGQuerySerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Invalid input",
+                    "errors": serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        data = serializer.validated_data
+        query = data["query"]
+        document_id = data.get("document_id")
+        url_id = data.get("url_id")
+
+        # Generate answer using RAG
+        rag_service = RAGService()
+        result = rag_service.generate_answer(
+            query=query,
+            user_id=request.user.id,
+            document_id=document_id,
+            url_id=url_id,
+        )
+
+        # Return response
+        response_serializer = RAGResponseSerializer(result)
+
+        return Response(
+            {"status": "success", **response_serializer.data}, status=status.HTTP_200_OK
         )
