@@ -78,10 +78,10 @@ All authentication is now token-based via Django REST Framework.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/register/` | POST | Register a new user |
-| `/api/login/` | POST | Login and get JWT tokens |
-| `/api/logout/` | POST | Logout (invalidate refresh token) |
-| `/api/token/refresh/` | POST | Refresh JWT access token |
+| register/` | POST | Register a new user |
+| login/` | POST | Login and get JWT tokens |
+| logout/` | POST | Logout (invalidate refresh token) |
+| token/refresh/` | POST | Refresh JWT access token |
 
 
 
@@ -98,13 +98,13 @@ This module allows users to upload PDF/CSV files and add URLs for content scrapi
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/upload/pdf/` | POST | Upload PDF file (max 10MB) |
-| `/api/upload/csv/` | POST | Upload CSV file (max 5MB) |
-| `/api/add-url/` | POST | Add URL for content scraping |
-| `/api/uploads/` | GET | List all user uploads (documents & URLs) |
-| `/api/uploads/<id>/` | GET | Get details of a specific document |
-| `/api/delete/document/<id>/` | DELETE | Delete a document |
-| `/api/delete/url/<id>/` | DELETE | Delete a URL |
+| `chatbot/upload/pdf/` | POST | Upload PDF file (max 10MB) |
+| `chatbot/upload/csv/` | POST | Upload CSV file (max 5MB) |
+| `chatbot/add-url/` | POST | Add URL for content scraping |
+| `chatbot/uploads/` | GET | List all user uploads (documents & URLs) |
+| `chatbot/uploads/<id>/` | GET | Get details of a specific document |
+| `chatbot/delete/document/<id>/` | DELETE | Delete a document |
+| `chatbot/delete/url/<id>/` | DELETE | Delete a URL |
 
 ### File Validation
 
@@ -176,9 +176,9 @@ This module implements a document processing pipeline that extracts text from up
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/process/document/<id>/` | POST | Manually trigger document processing |
-| `/api/documents/<id>/chunks/` | GET | View all chunks for a document |
-| `/api/processing/status/` | GET | Check processing status of documents |
+| `/chatbot/process/document/<id>/` | POST | Manually trigger document processing |
+| `/chatbot/documents/<id>/chunks/` | GET | View all chunks for a document |
+| `/chatbot/processing/status/` | GET | Check processing status of documents |
 
 ### Processing Pipeline
 
@@ -287,13 +287,13 @@ EMBEDDING_CONFIG = {
 
 **Generate Embeddings:**
 ```bash
-POST /api/embeddings/document/<document_id>/
+POST /chatbot/embeddings/document/<document_id>/
 Authorization: Bearer <jwt_token>
 ```
 
 **Semantic Search:**
 ```bash
-POST /api/search/
+POST /chatbot/search/
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
@@ -305,7 +305,7 @@ Content-Type: application/json
 
 **Embedding Status:**
 ```bash
-GET /api/embeddings/status/
+GET /chatbot/embeddings/status/
 Authorization: Bearer <jwt_token>
 ```
 
@@ -325,7 +325,7 @@ python manage.py test chatbot/test_issue_7_issue-7-embeddings-creation-and-stora
 python manage.py show_vectors
 
 # Check embedding status
-curl -H "Authorization: Bearer <token>" http://localhost:8000/api/embeddings/status/
+curl -H "Authorization: Bearer <token>" http://localhost:8000/chatbot/embeddings/status/
 ```
 
 ### Dependencies
@@ -418,3 +418,35 @@ python manage.py test chatbot.tests.test_task09
 - JWT authentication required
 - User-level data isolation
 - Context-only responses (no external knowledge)
+
+
+## issue 12: Conversation History & Context
+
+Enables multi-turn, context-aware conversations by saving chat history and including prior messages in LLM prompts.
+
+### Features
+- ✅ Persistent conversation storage (user-isolated)
+- ✅ Automatic context inclusion (last 10 messages)
+- ✅ New conversation auto-creation
+- ✅ Full conversation management (list, view, delete)
+
+### API Endpoints
+
+```http
+POST /chatbot/chat/
+GET  /chatbot/conversations/
+GET  /chatbot/conversations/{id}/
+DELETE /chatbot/conversations/{id}/
+
+```
+### How It Works
+     First message → Creates new conversation with auto-generated title  
+    Follow-up → Include conversation_id to continue context  
+    LLM context → Last 10 messages automatically added to prompt  
+    Storage → All messages saved with role, content, and chunks used
+
+### Security
+
+    🔒 JWT authentication required  
+    🔒 Users can only access their own conversations  
+    🔒 Cascade delete: removing conversation clears all messages

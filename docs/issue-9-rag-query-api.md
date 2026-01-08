@@ -287,3 +287,4 @@ The following features are intentionally deferred to **Issue #10**:
 Issue #9 delivers the **core intelligence layer** of AutoRAG — transforming raw document embeddings into **accurate, explainable, and source-backed AI responses**.
 
 This milestone completes the **minimum viable RAG system**
+

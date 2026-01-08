@@ -121,3 +121,69 @@ class DocumentChunk(models.Model):
     def __str__(self):
         source = self.document or self.url
         return f"Chunk {self.chunk_index} of {source}"
+
+
+class Conversation(models.Model):
+     """
+    Represents a chat conversation between a user and the AI assistant.
+    
+    Each conversation stores metadata and serves as a container for related
+    messages. Conversations are user-isolated and include timestamps for
+    ordering and filtering.
+    
+    Attributes:
+        user: ForeignKey to User who owns this conversation
+        title: Short title summarizing the conversation (auto-generated from first query)
+        created_at: DateTime when conversation was started
+        updated_at: DateTime when last message was added
+    """
+  
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="conversations"
+    )
+    title = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"Conversation {self.id} - {self.user.username}"
+
+
+class Message(models.Model):
+    """
+    Represents a single message in a conversation, either from user or assistant.
+
+    Messages store the content, role (user/assistant), and metadata about
+    RAG context usage. Used to maintain conversation history for context-aware
+    responses.
+
+    Attributes:
+        conversation: ForeignKey to parent Conversation
+        role: Either 'user' (human) or 'assistant' (AI)
+        content: Text content of the message
+        chunks_used: Number of document chunks used for RAG context (for assistant messages)
+        created_at: DateTime when message was created
+    """
+
+    ROLE_CHOICES = [
+        ("user", "User"),
+        ("assistant", "Assistant"),
+    ]
+
+    conversation = models.ForeignKey(
+        Conversation, on_delete=models.CASCADE, related_name="messages"
+    )
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES)
+    content = models.TextField()
+    chunks_used = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.role}: {self.content[:50]}..."

@@ -2,8 +2,6 @@
 media/
 api.http
 docker-compose.yml
-git ls-files api.http
-git ls-files docker-compose.yml
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
