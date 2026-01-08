@@ -4,7 +4,8 @@ REST API Views for Authentication
 Converts Django function-based views to DRF API views for AutoRAG.
 Provides user registration, login, logout, and profile management via RESTful endpoints.
 """
-from  chatbot import serializers
+
+from chatbot import serializers
 from django.shortcuts import render
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -128,6 +129,7 @@ class LoginAPIView(APIView):
             400: Missing credentials
             401: Invalid credentials
         """
+
         serializer = UserLoginSerializer(data=request.data)
 
         if serializer.is_valid():
@@ -245,7 +247,9 @@ class DashboardAPIView(generics.GenericAPIView):
                 "chatbots_count": 0,
             },
             "uploads": {
-                "documents": serializers.UploadedDocumentSerializer(documents, many=True).data,
+                "documents": serializers.UploadedDocumentSerializer(
+                    documents, many=True
+                ).data,
                 "urls": serializers.ScrapedURLSerializer(urls, many=True).data,
             },
         }

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import UploadedDocument, ScrapedURL, DocumentChunk
+from .models import UploadedDocument, ScrapedURL, DocumentChunk, Message, Conversation
 from .validators import (
     validate_pdf_file,
     validate_csv_file,
@@ -145,12 +145,45 @@ class VectorSearchResultSerializer(serializers.Serializer):
         }
 
 
+class MessageSerializer(serializers.ModelSerializer):
+    """Serializer for conversation messages"""
+
+    class Meta:
+        model = Message
+        fields = ["id", "role", "content", "chunks_used", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
+class ConversationSerializer(serializers.ModelSerializer):
+    """Serializer for conversations"""
+
+    messages = MessageSerializer(many=True, read_only=True)
+    message_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Conversation
+        fields = [
+            "id",
+            "title",
+            "created_at",
+            "updated_at",
+            "messages",
+            "message_count",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_message_count(self, obj):
+        return obj.messages.count()
+
+
 class RAGQuerySerializer(serializers.Serializer):
     """Serializer for RAG query requests"""
 
     query = serializers.CharField(required=True, max_length=1000)
     document_id = serializers.IntegerField(required=False, allow_null=True)
     url_id = serializers.IntegerField(required=False, allow_null=True)
+    conversation_id = serializers.IntegerField(required=False, allow_null=True)
+    save_conversation = serializers.BooleanField(default=True)
 
 
 class RAGResponseSerializer(serializers.Serializer):
@@ -160,3 +193,4 @@ class RAGResponseSerializer(serializers.Serializer):
     sources = serializers.ListField()
     chunks_used = serializers.IntegerField()
     model = serializers.CharField(required=False)
+    conversation_id = serializers.IntegerField(required=False)

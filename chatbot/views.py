@@ -435,23 +435,7 @@ class EmbeddingStatusView(APIView):
         )
 
 
-"views for chatbot queries and responses"
-# class RAGChatView(APIView) :
-
-#     def post ( self , request ):
-
-#         serializer = RAGQuerySerializer(request.data)
-
-#         if not serializer.is_valid():
-#             return {
-#                 "error ": "wrong message "
-#             }
-#         data = serializer.validated_data
-
-#         query = data["query"]
-
-#         conversation= None
-#         conversation_history = None
+"""views for chatbot queries and responses"""
 
 
 class RAGChatView(APIView):
@@ -466,7 +450,7 @@ class RAGChatView(APIView):
         """
         Generate answer using RAG
 
-        POST /api/chat/
+        POST /chatbot/chat/
         Body: {
             "query": "What is the return policy?",
             "document_id": 123,  // optional
@@ -559,9 +543,10 @@ class ConversationListView(APIView):
 
     def get(self, request):
         """
+
         Get all conversations for user
 
-        GET /api/conversations/
+        GET /chatbot/conversations/
         """
         conversations = Conversation.objects.filter(user=request.user)
         serializer = ConversationSerializer(conversations, many=True)
@@ -585,7 +570,7 @@ class ConversationDetailView(APIView):
         """
         Get conversation with all messages
 
-        GET /api/conversations/<id>/
+        GET /chatbot/conversations/<id>/
         """
         conversation = get_object_or_404(
             Conversation, id=conversation_id, user=request.user
@@ -602,7 +587,7 @@ class ConversationDetailView(APIView):
         """
         Delete conversation
 
-        DELETE /api/conversations/<id>/
+        DELETE /chatbot/conversations/<id>/
         """
         conversation = get_object_or_404(
             Conversation, id=conversation_id, user=request.user
