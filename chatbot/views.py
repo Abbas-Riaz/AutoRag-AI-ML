@@ -20,10 +20,15 @@ from django.conf import settings
 
 """views for chatbot"""
 from .services.rag_service import RAGService
+from .models import Conversation, Message
 from .serializers import (
     RAGQuerySerializer,
     RAGResponseSerializer,
+    ConversationSerializer,
+    MessageSerializer,
 )
+from django.http import StreamingHttpResponse
+import json
 
 
 class UploadDocumentView(APIView):
@@ -430,7 +435,23 @@ class EmbeddingStatusView(APIView):
         )
 
 
-"""views for chatbot queries and responses issue 09 """
+"views for chatbot queries and responses"
+# class RAGChatView(APIView) :
+
+#     def post ( self , request ):
+
+#         serializer = RAGQuerySerializer(request.data)
+
+#         if not serializer.is_valid():
+#             return {
+#                 "error ": "wrong message "
+#             }
+#         data = serializer.validated_data
+
+#         query = data["query"]
+
+#         conversation= None
+#         conversation_history = None
 
 
 class RAGChatView(APIView):
@@ -469,6 +490,25 @@ class RAGChatView(APIView):
         query = data["query"]
         document_id = data.get("document_id")
         url_id = data.get("url_id")
+        conversation_id = data.get("conversation_id")
+        save_conversation = data.get("save_conversation", True)
+
+        # Get or create conversation
+        conversation = None
+        conversation_history = None
+
+        if conversation_id:
+            try:
+                conversation = Conversation.objects.get(
+                    id=conversation_id, user=request.user
+                )
+                # Build conversation history for context
+                conversation_history = [
+                    {"role": msg.role, "content": msg.content}
+                    for msg in conversation.messages.all()[-10:]  # Last 10 messages
+                ]
+            except Conversation.DoesNotExist:
+                pass
 
         # Generate answer using RAG
         rag_service = RAGService()
@@ -477,7 +517,32 @@ class RAGChatView(APIView):
             user_id=request.user.id,
             document_id=document_id,
             url_id=url_id,
+            conversation_history=conversation_history,
         )
+
+        # Save conversation if requested
+        if save_conversation:
+            if not conversation:
+                # Create new conversation
+                conversation = Conversation.objects.create(
+                    user=request.user,
+                    title=query[:100],  # Use first 100 chars of query as title
+                )
+
+            # Save user message
+            Message.objects.create(
+                conversation=conversation, role="user", content=query
+            )
+
+            # Save assistant message
+            Message.objects.create(
+                conversation=conversation,
+                role="assistant",
+                content=result["answer"],
+                chunks_used=result["chunks_used"],
+            )
+
+            result["conversation_id"] = conversation.id
 
         # Return response
         response_serializer = RAGResponseSerializer(result)
@@ -485,3 +550,102 @@ class RAGChatView(APIView):
         return Response(
             {"status": "success", **response_serializer.data}, status=status.HTTP_200_OK
         )
+
+
+class ConversationListView(APIView):
+    """List all user's conversations"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """
+        Get all conversations for user
+
+        GET /api/conversations/
+        """
+        conversations = Conversation.objects.filter(user=request.user)
+        serializer = ConversationSerializer(conversations, many=True)
+
+        return Response(
+            {
+                "status": "success",
+                "count": conversations.count(),
+                "conversations": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ConversationDetailView(APIView):
+    """Get or delete specific conversation"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        """
+        Get conversation with all messages
+
+        GET /api/conversations/<id>/
+        """
+        conversation = get_object_or_404(
+            Conversation, id=conversation_id, user=request.user
+        )
+
+        serializer = ConversationSerializer(conversation)
+
+        return Response(
+            {"status": "success", "conversation": serializer.data},
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request, conversation_id):
+        """
+        Delete conversation
+
+        DELETE /api/conversations/<id>/
+        """
+        conversation = get_object_or_404(
+            Conversation, id=conversation_id, user=request.user
+        )
+
+        conversation.delete()
+
+        return Response(
+            {"status": "success", "message": "Conversation deleted"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class StreamingChatView(APIView):
+    """
+    Streaming RAG chat endpoint for real-time responses
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Generate streaming answer
+
+        POST /api/chat/stream/
+        Body: {
+            "query": "What is the return policy?",
+            "document_id": 123
+        }
+        """
+        query = request.data.get("query")
+        document_id = request.data.get("document_id")
+
+        if not query:
+            return Response(
+                {"status": "error", "message": "Query is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        def event_stream():
+            rag_service = RAGService()
+
+            for chunk in rag_service.generate_streaming_answer(
+                query=query, user_id=request.user.id, document_id=document_id
+            ):
+                yield f"data: {json.dumps({'chunk': chunk})}\n\n"
