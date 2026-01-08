@@ -476,25 +476,20 @@ class RAGChatView(APIView):
         url_id = data.get("url_id")
         conversation_id = data.get("conversation_id")
         save_conversation = data.get("save_conversation", True)
-
-        # Get or create conversation
-        conversation = None
-        conversation_history = None
-
         if conversation_id:
             try:
                 conversation = Conversation.objects.get(
                     id=conversation_id, user=request.user
                 )
-                # Build conversation history for context
+                # ✅ Database-level slicing for performance
                 conversation_history = [
                     {"role": msg.role, "content": msg.content}
-                    for msg in conversation.messages.all()[-10:]  # Last 10 messages
+                    for msg in conversation.messages.order_by("-created_at")[:10]
                 ]
             except Conversation.DoesNotExist:
-                pass
-
-        # Generate answer using RAG
+                # Invalid conversation_id - just ignore it and start fresh
+                conversation = None
+                conversation_history = None
         rag_service = RAGService()
         result = rag_service.generate_answer(
             query=query,

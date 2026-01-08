@@ -78,10 +78,10 @@ All authentication is now token-based via Django REST Framework.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| /register/` | POST | Register a new user |
-| /login/` | POST | Login and get JWT tokens |
-| /logout/` | POST | Logout (invalidate refresh token) |
-| /token/refresh/` | POST | Refresh JWT access token |
+| register/` | POST | Register a new user |
+| login/` | POST | Login and get JWT tokens |
+| logout/` | POST | Logout (invalidate refresh token) |
+| token/refresh/` | POST | Refresh JWT access token |
 
 
 
@@ -98,13 +98,13 @@ This module allows users to upload PDF/CSV files and add URLs for content scrapi
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/chatbot/upload/pdf/` | POST | Upload PDF file (max 10MB) |
-| `/chatbot/upload/csv/` | POST | Upload CSV file (max 5MB) |
-| `/chatbot/add-url/` | POST | Add URL for content scraping |
-| `/chatbot/uploads/` | GET | List all user uploads (documents & URLs) |
-| `/chatbot/uploads/<id>/` | GET | Get details of a specific document |
-| `/chatbot/delete/document/<id>/` | DELETE | Delete a document |
-| `/chatbot/delete/url/<id>/` | DELETE | Delete a URL |
+| `chatbot/upload/pdf/` | POST | Upload PDF file (max 10MB) |
+| `chatbot/upload/csv/` | POST | Upload CSV file (max 5MB) |
+| `chatbot/add-url/` | POST | Add URL for content scraping |
+| `chatbot/uploads/` | GET | List all user uploads (documents & URLs) |
+| `chatbot/uploads/<id>/` | GET | Get details of a specific document |
+| `chatbot/delete/document/<id>/` | DELETE | Delete a document |
+| `chatbot/delete/url/<id>/` | DELETE | Delete a URL |
 
 ### File Validation
 

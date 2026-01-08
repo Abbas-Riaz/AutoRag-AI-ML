@@ -52,8 +52,6 @@ urlpatterns = [
     path("search/", views.VectorSearchView.as_view(), name="vector-search"),
     # RAG Chat endpoints
     path("chat/", views.RAGChatView.as_view(), name="rag-chat"),
-    # RAG Chat endpoints
-    path("chat/", views.RAGChatView.as_view(), name="rag-chat"),
     # Conversation management
     path(
         "conversations/",
