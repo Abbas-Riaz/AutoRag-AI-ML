@@ -446,6 +446,17 @@ class RAGChatView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    """
+        Process chat query with RAG (Retrieval-Augmented Generation)
+        
+        - Retrieves relevant document chunks via vector search
+        - Generates answer using LLM with context
+        - Manages conversation history if conversation_id provided
+        - Saves conversation when requested
+        
+        Returns: JSON with answer, sources, and conversation metadata
+    """
+
     def post(self, request):
         """
         Generate answer using RAG
@@ -572,7 +583,10 @@ class ConversationDetailView(APIView):
         """
         Get conversation with all messages
 
-        GET /chatbot/conversations/<id>/
+        Args:
+            conversation_id: ID of conversation to retrieve
+
+        Returns: Full conversation data including message history
         """
         conversation = get_object_or_404(
             Conversation, id=conversation_id, user=request.user
@@ -587,9 +601,12 @@ class ConversationDetailView(APIView):
 
     def delete(self, request, conversation_id):
         """
-        Delete conversation
+        Delete conversation and all its messages
 
-        DELETE /chatbot/conversations/<id>/
+        Args:
+            conversation_id: ID of conversation to delete
+
+        Returns: Success confirmation message
         """
         conversation = get_object_or_404(
             Conversation, id=conversation_id, user=request.user
@@ -601,38 +618,3 @@ class ConversationDetailView(APIView):
             {"status": "success", "message": "Conversation deleted"},
             status=status.HTTP_200_OK,
         )
-
-
-class StreamingChatView(APIView):
-    """
-    Streaming RAG chat endpoint for real-time responses
-    """
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        """
-        Generate streaming answer
-
-        POST /api/chat/stream/
-        Body: {
-            "query": "What is the return policy?",
-            "document_id": 123
-        }
-        """
-        query = request.data.get("query")
-        document_id = request.data.get("document_id")
-
-        if not query:
-            return Response(
-                {"status": "error", "message": "Query is required"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        def event_stream():
-            rag_service = RAGService()
-
-            for chunk in rag_service.generate_streaming_answer(
-                query=query, user_id=request.user.id, document_id=document_id
-            ):
-                yield f"data: {json.dumps({'chunk': chunk})}\n\n"

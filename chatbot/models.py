@@ -124,7 +124,20 @@ class DocumentChunk(models.Model):
 
 
 class Conversation(models.Model):
-    """Store conversation history for context"""
+     """
+    Represents a chat conversation between a user and the AI assistant.
+    
+    Each conversation stores metadata and serves as a container for related
+    messages. Conversations are user-isolated and include timestamps for
+    ordering and filtering.
+    
+    Attributes:
+        user: ForeignKey to User who owns this conversation
+        title: Short title summarizing the conversation (auto-generated from first query)
+        created_at: DateTime when conversation was started
+        updated_at: DateTime when last message was added
+    """
+  
 
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="conversations"
@@ -141,7 +154,20 @@ class Conversation(models.Model):
 
 
 class Message(models.Model):
-    """Store individual messages in conversations"""
+    """
+    Represents a single message in a conversation, either from user or assistant.
+
+    Messages store the content, role (user/assistant), and metadata about
+    RAG context usage. Used to maintain conversation history for context-aware
+    responses.
+
+    Attributes:
+        conversation: ForeignKey to parent Conversation
+        role: Either 'user' (human) or 'assistant' (AI)
+        content: Text content of the message
+        chunks_used: Number of document chunks used for RAG context (for assistant messages)
+        created_at: DateTime when message was created
+    """
 
     ROLE_CHOICES = [
         ("user", "User"),

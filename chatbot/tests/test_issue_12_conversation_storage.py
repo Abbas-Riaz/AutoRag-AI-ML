@@ -13,6 +13,7 @@ from rest_framework import status
 from chatbot.models import UploadedDocument, DocumentChunk, Conversation, Message
 from unittest.mock import patch, Mock
 import json
+from unittest.mock import patch
 
 
 class RAGChatViewTests(TestCase):
@@ -280,3 +281,161 @@ class RAGChatViewTests(TestCase):
             # Verify RAG was called with current user's ID
             call_args = mock_gen.call_args
             self.assertEqual(call_args.kwargs["user_id"], self.user.id)
+
+
+class RAGEdgeCaseTests(TestCase):
+    """Test edge cases and critical bug scenarios for RAG API"""
+
+    def setUp(self):
+        """Set up test data"""
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="testuser", password="testpass123"
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_first_message_without_conversation_id(self):
+        """Critical test: First message without conversation_id should work"""
+        # Mock RAG response
+        mock_response = {
+            "answer": "Test answer",
+            "sources": [],
+            "chunks_used": 0,
+            "model": "openai/gpt-3.5-turbo",
+        }
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = mock_response
+
+            # Test WITHOUT conversation_id (critical scenario)
+            response = self.client.post(
+                "/chatbot/chat/",
+                {"query": "First message question", "save_conversation": True},
+            )
+
+            # Should succeed
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response.data["status"], "success")
+
+            # Should create new conversation
+            self.assertEqual(Conversation.objects.filter(user=self.user).count(), 1)
+
+            # Should save both messages
+            conversation = Conversation.objects.first()
+            self.assertEqual(conversation.messages.count(), 2)
+
+            # Verify conversation_history was None (not undefined)
+            mock_generate.assert_called_once()
+            call_kwargs = mock_generate.call_args.kwargs
+            self.assertIsNone(call_kwargs.get("conversation_history"))
+
+    def test_message_with_invalid_conversation_id(self):
+        """Test with invalid conversation_id (should create new conversation)"""
+        invalid_id = 99999
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            response = self.client.post(
+                "/chatbot/chat/",
+                {
+                    "query": "Test query",
+                    "conversation_id": invalid_id,
+                    "save_conversation": True,
+                },
+            )
+
+            # Should succeed (creates new conversation)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Should create new conversation despite invalid ID
+            self.assertEqual(Conversation.objects.filter(user=self.user).count(), 1)
+
+    def test_save_conversation_false(self):
+        """Test when save_conversation=False (no persistence)"""
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            initial_count = Conversation.objects.count()
+
+            response = self.client.post(
+                "/chatbot/chat/", {"query": "Test query", "save_conversation": False}
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Should NOT create conversation
+            self.assertEqual(Conversation.objects.count(), initial_count)
+
+            # Should NOT have conversation_id in response
+            self.assertNotIn("conversation_id", response.data)
+
+    def test_empty_conversation_history(self):
+        """Test conversation with no previous messages"""
+        # Create empty conversation
+        conversation = Conversation.objects.create(
+            user=self.user, title="Empty conversation"
+        )
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            response = self.client.post(
+                "/chatbot/chat/",
+                {
+                    "query": "First message in empty conversation",
+                    "conversation_id": conversation.id,
+                    "save_conversation": True,
+                },
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Verify conversation_history was empty list
+            mock_generate.assert_called_once()
+            call_kwargs = mock_generate.call_args.kwargs
+            self.assertEqual(call_kwargs.get("conversation_history"), [])
+
+    def test_query_validation_edge_cases(self):
+        """Test various query edge cases"""
+        test_cases = [
+            # (query, expected_status, description)
+            ("   ", status.HTTP_400_BAD_REQUEST, "Whitespace only"),
+            ("\n\n\n", status.HTTP_400_BAD_REQUEST, "Newlines only"),
+            ("a" * 1001, status.HTTP_400_BAD_REQUEST, "Too long"),
+            ("Valid query?", status.HTTP_200_OK, "Valid with question mark"),
+            ("Test.", status.HTTP_200_OK, "Valid with period"),
+        ]
+
+        for query, expected_status, description in test_cases:
+            with self.subTest(description=description):
+                with patch("chatbot.services.rag_service.RAGService.generate_answer"):
+                    response = self.client.post(
+                        "/chatbot/chat/", {"query": query, "save_conversation": False}
+                    )
+
+                    self.assertEqual(
+                        response.status_code,
+                        expected_status,
+                        f"Failed for: {description}",
+                    )
