@@ -146,38 +146,16 @@ class VectorSearchResultSerializer(serializers.Serializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
-    """Serializer for Message model in conversations
-
-    Serializes message data for API responses, including role (user/assistant),
-    content, and metadata about chunks used for RAG responses.
-    """
+    """Serializer for conversation messages"""
 
     class Meta:
         model = Message
         fields = ["id", "role", "content", "chunks_used", "created_at"]
         read_only_fields = ["id", "created_at"]
 
-    def to_representation(self, instance):
-        """
-        Custom representation for Message objects
-
-        Args:
-            instance: Message model instance
-
-        Returns:
-            dict: Serialized message data
-        """
-        representation = super().to_representation(instance)
-        # Add any custom formatting here if needed
-        return representation
-
 
 class ConversationSerializer(serializers.ModelSerializer):
-    """Serializer for Conversation model with nested messages
-
-    Provides conversation data including all associated messages,
-    message count, and conversation metadata for API responses.
-    """
+    """Serializer for conversations"""
 
     messages = MessageSerializer(many=True, read_only=True)
     message_count = serializers.SerializerMethodField()
@@ -195,136 +173,190 @@ class ConversationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def get_message_count(self, obj):
-        """
-        Returns the count of messages in a conversation
-
-        Args:
-            obj: Conversation model instance
-
-        Returns:
-            int: Number of messages in the conversation
-
-        Note:
-            Uses database count() method for efficiency rather than len()
-        """
         return obj.messages.count()
 
 
 class RAGQuerySerializer(serializers.Serializer):
-    """Serializer for validating RAG query requests
+    """Serializer for RAG query requests"""
 
-    Validates and sanitizes input for RAG chat queries, including
-    query text, optional filters, and conversation settings.
-    """
-
-    query = serializers.CharField(
-        required=True,
-        max_length=1000,
-        help_text="The question to ask about your documents (max 1000 characters)",
-    )
-    document_id = serializers.IntegerField(
-        required=False,
-        allow_null=True,
-        help_text="Optional: Filter search to a specific document by ID",
-    )
-    url_id = serializers.IntegerField(
-        required=False,
-        allow_null=True,
-        help_text="Optional: Filter search to a specific URL by ID",
-    )
-    conversation_id = serializers.IntegerField(
-        required=False,
-        allow_null=True,
-        help_text="Optional: Continue existing conversation by ID",
-    )
-    save_conversation = serializers.BooleanField(
-        default=True, help_text="Whether to save this exchange to conversation history"
-    )
-
-    def validate_query(self, value):
-        """
-        Validate and sanitize the query string
-
-        Args:
-            value: Query string from user
-
-        Returns:
-            str: Trimmed and validated query
-
-        Raises:
-            serializers.ValidationError: If query is empty after stripping
-        """
-        stripped_value = value.strip()
-        if not stripped_value:
-            raise serializers.ValidationError("Query cannot be empty")
-        return stripped_value
-
-    def validate_conversation_id(self, value):
-        """
-        Validate conversation_id exists and belongs to current user
-
-        Args:
-            value: Conversation ID to validate
-
-        Returns:
-            int: Validated conversation ID or None
-
-        Note:
-            Returns None if validation fails to allow creating new conversation
-        """
-        if value:
-            request = self.context.get("request")
-            if (
-                request
-                and not Conversation.objects.filter(
-                    id=value, user=request.user
-                ).exists()
-            ):
-                # Return None to allow graceful fallback to new conversation
-                return None
-        return value
+    query = serializers.CharField(required=True, max_length=1000)
+    document_id = serializers.IntegerField(required=False, allow_null=True)
+    url_id = serializers.IntegerField(required=False, allow_null=True)
+    conversation_id = serializers.IntegerField(required=False, allow_null=True)
+    save_conversation = serializers.BooleanField(default=True)
 
 
 class RAGResponseSerializer(serializers.Serializer):
-    """Serializer for formatting RAG API responses
+    """Serializer for RAG responses"""
 
-    Standardizes the response format for RAG queries, including
-    the generated answer, source citations, and metadata.
-    """
+    answer = serializers.CharField()
+    sources = serializers.ListField()
+    chunks_used = serializers.IntegerField()
+    model = serializers.CharField(required=False)
+    conversation_id = serializers.IntegerField(required=False)
 
-    answer = serializers.CharField(
-        help_text="The LLM-generated answer based on retrieved context"
-    )
-    sources = serializers.ListField(
-        help_text="List of document/URL sources used for the answer"
-    )
-    chunks_used = serializers.IntegerField(
-        help_text="Number of document chunks used as context"
-    )
-    model = serializers.CharField(
-        required=False,
-        help_text="LLM model used for generation (e.g., 'openai/gpt-3.5-turbo')",
-    )
-    conversation_id = serializers.IntegerField(
-        required=False, help_text="ID of the conversation this exchange was saved to"
-    )
 
-    def to_representation(self, instance):
-        """
-        Format the RAG response with consistent structure
+from django.test import TestCase
+from django.contrib.auth.models import User
+from rest_framework.test import APIClient
+from rest_framework import status
+from unittest.mock import patch
+from chatbot.models import Conversation, Message
 
-        Args:
-            instance: Dictionary containing RAG response data
 
-        Returns:
-            dict: Formatted response with all required fields
-        """
-        representation = super().to_representation(instance)
+class RAGEdgeCaseTests(TestCase):
+    """Test edge cases and critical bug scenarios for RAG API"""
 
-        # Ensure all required fields are present
-        if "sources" not in representation:
-            representation["sources"] = []
-        if "chunks_used" not in representation:
-            representation["chunks_used"] = 0
+    def setUp(self):
+        """Set up test data"""
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="testuser", password="testpass123"
+        )
+        self.client.force_authenticate(user=self.user)
 
-        return representation
+    def test_first_message_without_conversation_id(self):
+        """Critical test: First message without conversation_id should work"""
+        # Mock RAG response
+        mock_response = {
+            "answer": "Test answer",
+            "sources": [],
+            "chunks_used": 0,
+            "model": "openai/gpt-3.5-turbo",
+        }
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = mock_response
+
+            # Test WITHOUT conversation_id (critical scenario)
+            response = self.client.post(
+                "/chatbot/chat/",
+                {"query": "First message question", "save_conversation": True},
+            )
+
+            # Should succeed
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response.data["status"], "success")
+
+            # Should create new conversation
+            self.assertEqual(Conversation.objects.filter(user=self.user).count(), 1)
+
+            # Should save both messages
+            conversation = Conversation.objects.first()
+            self.assertEqual(conversation.messages.count(), 2)
+
+            # Verify conversation_history was None (not undefined)
+            mock_generate.assert_called_once()
+            call_kwargs = mock_generate.call_args.kwargs
+            self.assertIsNone(call_kwargs.get("conversation_history"))
+
+    def test_message_with_invalid_conversation_id(self):
+        """Test with invalid conversation_id (should create new conversation)"""
+        invalid_id = 99999
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            response = self.client.post(
+                "/chatbot/chat/",
+                {
+                    "query": "Test query",
+                    "conversation_id": invalid_id,
+                    "save_conversation": True,
+                },
+            )
+
+            # Should succeed (creates new conversation)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Should create new conversation despite invalid ID
+            self.assertEqual(Conversation.objects.filter(user=self.user).count(), 1)
+
+    def test_save_conversation_false(self):
+        """Test when save_conversation=False (no persistence)"""
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            initial_count = Conversation.objects.count()
+
+            response = self.client.post(
+                "/chatbot/chat/", {"query": "Test query", "save_conversation": False}
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Should NOT create conversation
+            self.assertEqual(Conversation.objects.count(), initial_count)
+
+            # Should NOT have conversation_id in response
+            self.assertNotIn("conversation_id", response.data)
+
+    def test_empty_conversation_history(self):
+        """Test conversation with no previous messages"""
+        # Create empty conversation
+        conversation = Conversation.objects.create(
+            user=self.user, title="Empty conversation"
+        )
+
+        with patch(
+            "chatbot.services.rag_service.RAGService.generate_answer"
+        ) as mock_generate:
+            mock_generate.return_value = {
+                "answer": "Test answer",
+                "sources": [],
+                "chunks_used": 0,
+            }
+
+            response = self.client.post(
+                "/chatbot/chat/",
+                {
+                    "query": "First message in empty conversation",
+                    "conversation_id": conversation.id,
+                    "save_conversation": True,
+                },
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+            # Verify conversation_history was empty list
+            mock_generate.assert_called_once()
+            call_kwargs = mock_generate.call_args.kwargs
+            self.assertEqual(call_kwargs.get("conversation_history"), [])
+
+    def test_query_validation_edge_cases(self):
+        """Test various query edge cases"""
+        test_cases = [
+            # (query, expected_status, description)
+            ("   ", status.HTTP_400_BAD_REQUEST, "Whitespace only"),
+            ("\n\n\n", status.HTTP_400_BAD_REQUEST, "Newlines only"),
+            ("a" * 1001, status.HTTP_400_BAD_REQUEST, "Too long"),
+            ("Valid query?", status.HTTP_200_OK, "Valid with question mark"),
+            ("Test.", status.HTTP_200_OK, "Valid with period"),
+        ]
+
+        for query, expected_status, description in test_cases:
+            with self.subTest(description=description):
+                with patch("chatbot.services.rag_service.RAGService.generate_answer"):
+                    response = self.client.post(
+                        "/chatbot/chat/", {"query": query, "save_conversation": False}
+                    )
+
+                    self.assertEqual(
+                        response.status_code,
+                        expected_status,
+                        f"Failed for: {description}",
+                    )

@@ -476,12 +476,17 @@ class RAGChatView(APIView):
         url_id = data.get("url_id")
         conversation_id = data.get("conversation_id")
         save_conversation = data.get("save_conversation", True)
+
+        # ✅ FIXED: Initialize variables BEFORE conditional blocks
+        conversation = None
+        conversation_history = None  # Initialize here to avoid undefined variable
+
         if conversation_id:
             try:
                 conversation = Conversation.objects.get(
                     id=conversation_id, user=request.user
                 )
-                # ✅ Database-level slicing for performance
+                # Database-level slicing for performance
                 conversation_history = [
                     {"role": msg.role, "content": msg.content}
                     for msg in conversation.messages.order_by("-created_at")[:10]
@@ -490,13 +495,15 @@ class RAGChatView(APIView):
                 # Invalid conversation_id - just ignore it and start fresh
                 conversation = None
                 conversation_history = None
+
+        # Generate answer using RAG
         rag_service = RAGService()
         result = rag_service.generate_answer(
             query=query,
             user_id=request.user.id,
             document_id=document_id,
             url_id=url_id,
-            conversation_history=conversation_history,
+            conversation_history=conversation_history,  # ✅ Now always defined
         )
 
         # Save conversation if requested

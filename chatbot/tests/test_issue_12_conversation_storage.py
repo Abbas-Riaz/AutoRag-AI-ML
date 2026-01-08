@@ -1,5 +1,5 @@
 """
-ESSENTIAL TESTS for Issue #9: RAG Chat + Conversation Storage
+ESSENTIAL TESTS for Issue #12: RAG Chat + Conversation Storage
 - Tests RAG generation, conversation history saving, and context usage
 - Uses DRF APIClient with JWT auth
 - Matches your project's URL structure: /chatbot/chat/
